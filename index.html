@@ -56,7 +56,7 @@
       border-radius: 50%;
       background: var(--accent);
       margin-bottom: 1.25rem;
-      transition: background 0.35s ease;
+      transition: background 0.35s ease, transform 0.35s ease;
     }
 
     body.is-break .mode-dot {
@@ -68,8 +68,55 @@
       letter-spacing: 0.25em;
       text-transform: uppercase;
       color: var(--muted);
-      margin-bottom: 0.5rem;
+      margin-bottom: 0.75rem;
       font-weight: 600;
+    }
+
+    .duration-pills {
+      display: flex;
+      gap: 0.6rem;
+      margin-bottom: 1rem;
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      padding: 0.35rem 0.85rem;
+      border-radius: 999px;
+      font-size: 0.85rem;
+      font-weight: 500;
+      cursor: pointer;
+      transition: border-color 0.2s ease, color 0.2s ease;
+    }
+
+    .pill:hover,
+    .pill.active {
+      color: var(--fg);
+      border-color: var(--fg);
+    }
+
+    .pill input {
+      width: 3.1rem;
+      background: transparent;
+      border: none;
+      outline: none;
+      color: var(--fg);
+      font-size: 0.85rem;
+      font-weight: 600;
+      text-align: center;
+      font-variant-numeric: tabular-nums;
+      appearance: textfield;
+      -moz-appearance: textfield;
+    }
+
+    .pill input::-webkit-outer-spin-button,
+    .pill input::-webkit-inner-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
     }
 
     .timer {
@@ -78,59 +125,7 @@
       font-variant-numeric: tabular-nums;
       letter-spacing: -0.04em;
       line-height: 1;
-      margin-bottom: 1.75rem;
-    }
-
-    .duration-bar {
-      display: flex;
-      gap: 0.65rem;
-      margin-bottom: 1.75rem;
-      flex-wrap: wrap;
-      justify-content: center;
-    }
-
-    .dur-pill {
-      display: inline-flex;
-      align-items: center;
-      gap: 0.4rem;
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 999px;
-      padding: 0.45rem 0.95rem;
-      font-size: 0.9rem;
-      color: var(--muted);
-      cursor: pointer;
-      transition: border-color 0.2s ease, background 0.2s ease;
-    }
-
-    .dur-pill:hover,
-    .dur-pill:focus-within {
-      border-color: var(--accent);
-    }
-
-    body.is-break .dur-pill:hover,
-    body.is-break .dur-pill:focus-within {
-      border-color: var(--break);
-    }
-
-    .dur-pill input {
-      width: 3.2rem;
-      background: transparent;
-      border: none;
-      outline: none;
-      color: var(--fg);
-      font-size: 0.95rem;
-      font-weight: 600;
-      text-align: center;
-      font-variant-numeric: tabular-nums;
-      cursor: pointer;
-      -moz-appearance: textfield;
-    }
-
-    .dur-pill input::-webkit-outer-spin-button,
-    .dur-pill input::-webkit-inner-spin-button {
-      -webkit-appearance: none;
-      margin: 0;
+      margin-bottom: 2.5rem;
     }
 
     .controls {
@@ -223,20 +218,21 @@
 
     <div class="mode-dot"></div>
     <div class="mode-label" id="modeLabel">Focus</div>
-    <div class="timer" id="timer">25:00</div>
 
-    <div class="duration-bar">
-      <label class="dur-pill" title="Click to change study time">
-        <span>Study</span>
-        <input type="number" id="focusInput" min="1" max="180" value="25" inputmode="numeric" />
-        <span>min</span>
+    <div class="duration-pills">
+      <label class="pill active" id="focusPill" title="Click to change study minutes">
+        <span>Focus</span>
+        <input type="number" id="focusInput" min="1" max="180" step="1" value="25" aria-label="Focus minutes" />
+        <span>m</span>
       </label>
-      <label class="dur-pill" title="Click to change break time">
+      <label class="pill" id="breakPill" title="Click to change break minutes">
         <span>Break</span>
-        <input type="number" id="breakInput" min="1" max="60" value="5" inputmode="numeric" />
-        <span>min</span>
+        <input type="number" id="breakInput" min="1" max="120" step="1" value="5" aria-label="Break minutes" />
+        <span>m</span>
       </label>
     </div>
+
+    <div class="timer" id="timer">25:00</div>
 
     <div class="controls">
       <button class="primary" id="startBtn">Start</button>
@@ -244,12 +240,17 @@
       <button id="resetBtn">Reset</button>
     </div>
 
-    <div class="hint">Click Study / Break to edit · Space: Start/Pause · R: Reset · S: Skip · F: Fullscreen · T: Theme</div>
+    <div class="hint" id="hint">Tap Focus/Break pills to edit · Space: Start/Pause · R: Reset · S: Skip · F: Fullscreen · T: Theme</div>
   </div>
 
   <script>
-    let focusMin = Math.max(1, Math.min(180, parseInt(localStorage.getItem("pomo_focus_min"), 10) || 25));
-    let breakMin = Math.max(1, Math.min(60, parseInt(localStorage.getItem("pomo_break_min"), 10) || 5));
+    const STORAGE_KEYS = {
+      focus: "pomo_focus_min",
+      brk: "pomo_break_min"
+    };
+
+    let focusMin = Math.min(180, Math.max(1, parseInt(localStorage.getItem(STORAGE_KEYS.focus), 10) || 25));
+    let breakMin = Math.min(120, Math.max(1, parseInt(localStorage.getItem(STORAGE_KEYS.brk), 10) || 5));
 
     let mode = "focus"; // "focus" | "break"
     let running = false;
@@ -268,6 +269,8 @@
     const progressBar = document.getElementById("progressBar");
     const focusInput = document.getElementById("focusInput");
     const breakInput = document.getElementById("breakInput");
+    const focusPill = document.getElementById("focusPill");
+    const breakPill = document.getElementById("breakPill");
 
     focusInput.value = focusMin;
     breakInput.value = breakMin;
@@ -288,8 +291,8 @@
     const worker = new Worker(URL.createObjectURL(new Blob([workerCode], { type: "application/javascript" })));
     worker.onmessage = () => tick();
 
-    function getPhaseMs(targetMode = mode) {
-      return (targetMode === "focus" ? focusMin : breakMin) * 60 * 1000;
+    function getPhaseMs(m) {
+      return (m === "focus" ? focusMin : breakMin) * 60 * 1000;
     }
 
     function formatTime(ms) {
@@ -306,8 +309,10 @@
       modeLabelEl.textContent = label;
       document.title = `${formatted} — ${label}`;
       document.body.classList.toggle("is-break", mode === "break");
+      focusPill.classList.toggle("active", mode === "focus");
+      breakPill.classList.toggle("active", mode === "break");
 
-      const totalMs = getPhaseMs();
+      const totalMs = getPhaseMs(mode);
       const pct = Math.min(100, Math.max(0, ((totalMs - remainingMs) / totalMs) * 100));
       progressBar.style.width = `${pct}%`;
 
@@ -315,40 +320,45 @@
     }
 
     function applyDuration(type, rawVal) {
-      const min = 1;
-      const max = type === "focus" ? 180 : 60;
+      const max = type === "focus" ? 180 : 120;
+      const fallback = type === "focus" ? focusMin : breakMin;
       const parsed = parseInt(rawVal, 10);
-      if (isNaN(parsed)) {
-        focusInput.value = focusMin;
-        breakInput.value = breakMin;
-        return;
-      }
-      const clamped = Math.max(min, Math.min(max, parsed));
+      const val = Number.isFinite(parsed) ? Math.min(max, Math.max(1, parsed)) : fallback;
 
       if (type === "focus") {
-        focusMin = clamped;
-        focusInput.value = focusMin;
-        localStorage.setItem("pomo_focus_min", focusMin);
-        if (mode === "focus" && !running) remainingMs = getPhaseMs("focus");
+        focusMin = val;
+        focusInput.value = val;
+        localStorage.setItem(STORAGE_KEYS.focus, String(val));
       } else {
-        breakMin = clamped;
-        breakInput.value = breakMin;
-        localStorage.setItem("pomo_break_min", breakMin);
-        if (mode === "break" && !running) remainingMs = getPhaseMs("break");
+        breakMin = val;
+        breakInput.value = val;
+        localStorage.setItem(STORAGE_KEYS.brk, String(val));
+      }
+
+      if (mode === type) {
+        remainingMs = getPhaseMs(type);
+        if (running) {
+          endTime = Date.now() + remainingMs;
+        }
       }
       updateUI();
     }
 
+    // Single tap/click selects the number immediately for quick replacement
     [focusInput, breakInput].forEach((input) => {
       const type = input === focusInput ? "focus" : "break";
-      // Single click selects the whole number so typing replaces it immediately
-      input.addEventListener("click", () => input.select());
       input.addEventListener("focus", () => input.select());
+      input.addEventListener("click", (e) => {
+        e.stopPropagation();
+        input.select();
+      });
       input.addEventListener("change", () => applyDuration(type, input.value));
-      input.addEventListener("blur", () => applyDuration(type, input.value));
       input.addEventListener("keydown", (e) => {
         if (e.key === "Enter") {
           applyDuration(type, input.value);
+          input.blur();
+        } else if (e.key === "Escape") {
+          input.value = type === "focus" ? focusMin : breakMin;
           input.blur();
         }
       });
@@ -461,7 +471,7 @@
       running = false;
       endTime = null;
       worker.postMessage("stop");
-      remainingMs = getPhaseMs();
+      remainingMs = getPhaseMs(mode);
       updateUI();
     }
 
@@ -494,7 +504,9 @@
     });
 
     document.addEventListener("keydown", (e) => {
-      if (document.activeElement === focusInput || document.activeElement === breakInput) return;
+      // Ignore shortcuts while typing in the duration inputs
+      if (e.target.tagName === "INPUT") return;
+
       if (e.code === "Space") {
         e.preventDefault();
         toggleStart();
